@@ -106,6 +106,11 @@ from prepdocslib.embeddings import ImageEmbeddings
 from prepdocslib.filestrategy import UploadUserFileStrategy
 from prepdocslib.listfilestrategy import File
 
+import logging
+logging.basicConfig(level=logging.DEBUG)
+logger = logging.getLogger("azure")
+logger.setLevel(logging.DEBUG)
+
 bp = Blueprint("routes", __name__, static_folder="static")
 # Fix Windows registry issue with mimetypes
 mimetypes.add_type("application/javascript", ".js")

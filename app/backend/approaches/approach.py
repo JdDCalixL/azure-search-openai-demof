@@ -77,6 +77,8 @@ class Document:
     reranker_score: Optional[float] = None
     activity: Optional[ActivityDetail] = None
     images: Optional[list[dict[str, Any]]] = None
+    src_estado: Optional[str] = None
+    fecha_hora_ejecucion: Optional[str] = None
 
     def serialize_for_results(self) -> dict[str, Any]:
         result_dict = {
@@ -104,6 +106,8 @@ class Document:
             "reranker_score": self.reranker_score,
             "activity": asdict(self.activity) if self.activity else None,
             "images": self.images,
+            "src_estado": self.src_estado,
+            "fecha_hora_ejecucion": self.fecha_hora_ejecucion,
         }
         return result_dict
 
@@ -227,8 +231,8 @@ class TokenUsageProps:
 
 
 class Approach(ABC):
-    RESPONSE_DEFAULT_TOKEN_LIMIT = 1024
-    RESPONSE_REASONING_DEFAULT_TOKEN_LIMIT = 8192
+    RESPONSE_DEFAULT_TOKEN_LIMIT = 8000#1024
+    RESPONSE_REASONING_DEFAULT_TOKEN_LIMIT = 16000#8192
     QUERY_REWRITE_NO_RESPONSE = "0"
 
     def __init__(
@@ -313,7 +317,7 @@ class Approach(ABC):
                 query_type=QueryType.SEMANTIC,
                 query_language=self.query_language,
                 query_speller=self.query_speller,
-                semantic_configuration_name="default",
+                semantic_configuration_name="sem-sqlds20mar26",
                 semantic_query=query_text,
                 x_ms_query_source_authorization=access_token,
             )
@@ -330,11 +334,11 @@ class Approach(ABC):
         async for page in results.by_page():
             async for document in page:
                 documents.append(
-                    Document(
-                        id=document.get("id"),
-                        content=document.get("content"),
+                    Document(                        
+                        id= document.get("Id"),#document.get("id") or
+                        content=document.get(getattr(self, "content_field", "content")),
                         category=document.get("category"),
-                        sourcepage=document.get("sourcepage"),
+                        sourcepage=document.get(getattr(self, "sourcepage_field", "sourcepage")),
                         sourcefile=document.get("sourcefile"),
                         oids=document.get("oids"),
                         groups=document.get("groups"),
@@ -342,6 +346,8 @@ class Approach(ABC):
                         score=document.get("@search.score"),
                         reranker_score=document.get("@search.reranker_score"),
                         images=document.get("images"),
+                        src_estado=document.get("SrcEstado"),
+                        fecha_hora_ejecucion=document.get("FechaHoraEjecucion"),
                     )
                 )
 
@@ -350,7 +356,7 @@ class Approach(ABC):
                 for doc in documents
                 if (
                     (doc.score or 0) >= (minimum_search_score or 0)
-                    and (doc.reranker_score or 0) >= (minimum_reranker_score or 0)
+                    and (not use_semantic_ranker or (doc.reranker_score or 0) >= (minimum_reranker_score or 0))
                 )
             ]
 
@@ -601,6 +607,8 @@ class Approach(ABC):
                         reranker_score=getattr(ref, "reranker_score", None),
                         images=ref.source_data.get("images"),
                         activity=activity_details_by_id[ref.activity_source],
+                        src_estado=ref.source_data.get("SrcEstado"),
+                        fecha_hora_ejecucion=ref.source_data.get("FechaHoraEjecucion"),
                     )
                 )
 
@@ -760,9 +768,19 @@ class Approach(ABC):
             # If semantic captions are used, extract captions; otherwise, use content
             if include_text_sources:
                 if use_semantic_captions and doc.captions:
-                    cleaned = clean_source(" . ".join([cast(str, c.text) for c in doc.captions]))
+                    content_text = " . ".join([cast(str, c.text) for c in doc.captions]) #cleaned = clean_source(" . ".join([cast(str, c.text) for c in doc.captions]))
                 else:
-                    cleaned = clean_source(doc.content or "")
+                    content_text = doc.content or "" #cleaned = clean_source(doc.content or "")
+                
+                # Append metadata fields so they are accessible to the LLM
+                metadata_parts = []
+                if doc.src_estado:
+                    metadata_parts.append(f"Estado: {doc.src_estado}")
+                if doc.fecha_hora_ejecucion:
+                    metadata_parts.append(f"Fecha/Hora Ejecución: {doc.fecha_hora_ejecucion}")
+                if metadata_parts:
+                    content_text += " | " + " | ".join(metadata_parts)
+                cleaned = clean_source(content_text)
                 text_sources.append(f"{citation}: {cleaned}")
 
             if download_image_sources and hasattr(doc, "images") and doc.images:

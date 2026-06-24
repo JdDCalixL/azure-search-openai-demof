@@ -48,7 +48,7 @@ from .strategy import SearchInfo
 from .textsplitter import Chunk
 
 logger = logging.getLogger("scripts")
-
+logging.basicConfig(level=logging.DEBUG)
 
 class Section:
     """

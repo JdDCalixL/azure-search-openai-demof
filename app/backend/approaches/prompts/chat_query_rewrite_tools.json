@@ -1,15 +1,17 @@
-[{
+[
+  {
     "type": "function",
     "name": "search_sources",
-    "description": "Retrieve sources from the Azure AI Search index",
+    "description": "Recupera movimientos de carga logística, rutas y datos de envíos desde el índice de Azure AI Search.",
     "parameters": {
-        "type": "object",
-        "properties": {
-            "search_query": {
-                "type": "string",
-                "description": "Query string to retrieve documents from azure search eg: 'Health care plan'"
-            }
-        },
-        "required": ["search_query"]
+      "type": "object",
+      "properties": {
+        "search_query": {
+          "type": "string",
+          "description": "Las palabras clave de búsqueda optimizadas o IDs de rastreo extraídos de la solicitud del usuario. Concéntrate en términos como números de SKU (ej. '2001621'), nombres de productos ('Vasos Issima'), Gestiones ('8D-CD-26-21'), orígenes/destinos ('Puerto Cortés', 'SPS'), o estados de ejecución ('En Sitio', 'Finalizado'). Evita palabras genéricas de relleno."
+        }
+      },
+      "required": ["search_query"]
     }
-}]
+  }
+]
